@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Multi-Level Indoor Tracking System</title>
+    
+    <!-- Leaflet for Outdoor Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f4f8;
+        }
+        
+        /* Navbar */
+        .navbar {
+            background: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            padding: 1rem 2rem;
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            flex-wrap: wrap;
+        }
+        
+        .tab-btn {
+            padding: 10px 20px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        .tab-btn:hover {
+            background: #f0f4f8;
+        }
+        
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        /* Main Content */
+        .main-content {
+            padding: 2rem;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        .tab-pane {
+            display: none;
+        }
+        
+        .tab-pane.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Floor Selector */
+        .floor-selector {
+            background: white;
+            border-radius: 16px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        
+        .floor-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .floor-btn {
+            padding: 10px 20px;
+            border: 2px solid #e2e8f0;
+            background: white;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        .floor-btn:hover {
+            border-color: #667eea;
+            background: #f0f4f8;
+        }
+        
+        .floor-btn.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-color: #667eea;
+            color: white;
+        }
+        
+        .floor-info {
+            display: flex;
+            gap: 20px;
+            color: #64748b;
+        }
+        
+        .floor-info span {
+            font-weight: 600;
+            color: #1e293b;
+        }
+        
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        /* Radar Container */
+        .radar-container {
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 1.5rem;
+        }
+        
+        .radar-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        
+        .radar-grid {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            background: radial-gradient(circle at center, #e0e7ff, #f0f4f8);
+            overflow: hidden;
+        }
+        
+        /* Room Labels */
+        .room-label {
+            position: absolute;
+            background: rgba(255,255,255,0.9);
+            padding: 4px 8px;
+            border-radius: 8px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #475569;
+            border-left: 3px solid #667eea;
+            pointer-events: none;
+            z-index: 5;
+        }
+        
+        /* Table */
+        .table-container {
+            background: white;
+            border-radius: 16px;
+            overflow-x: auto;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        th {
+            background: #f8fafc;
+            font-weight: 600;
+        }
+        
+        .badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: inline-block;
+        }
+        
+        .badge-success {
+            background: #d1fae5;
+            color: #10b981;
+        }
+        
+        .badge-danger {
+            background: #fee2e2;
+            color: #ef4444;
+            animation: blink 1s infinite;
+        }
+        
+        .badge-warning {
+            background: #fed7aa;
+            color: #f59e0b;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #e2e8f0;
+        }
+        
+        @media (max-width: 768px) {
+            .navbar { flex-direction: column; text-align: center; }
+            .tabs { overflow-x: auto; }
+            .main-content { padding: 1rem; }
+            .floor-buttons { justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="logo">
+        <div class="logo-icon">🏥</div>
+        <h1>Hospital Multi-Level Tracking System</h1>
+    </div>
+    <div>
+        <i class="fas fa-microchip"></i>
+        <strong id="active-devices">0</strong> Active Devices
+    </div>
+</nav>
+
+<div class="tabs">
+    <button class="tab-btn active" data-tab="outdoor">🌍 Outdoor Tracking</button>
+    <button class="tab-btn" data-tab="indoor">🏢 Indoor Tracking</button>
+    <button class="tab-btn" data-tab="maintenance">🔧 Maintenance</button>
+</div>
+
+<div class="main-content">
+    <!-- Outdoor Tab -->
+    <div class="tab-pane active" id="outdoor-tab">
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-value" id="outdoor-count">0</div><div>Outdoor Devices</div></div>
+            <div class="stat-card"><div class="stat-value" id="alert-count">0</div><div>Active Alerts</div></div>
+        </div>
+        <div class="radar-container">
+            <div class="radar-header">
+                <span>📍 Hospital Campus Map</span>
+                <button class="btn btn-primary" id="refresh-outdoor">🔄 Refresh</button>
+            </div>
+            <div id="outdoor-map" style="height: 500px; background: #e2e8f0;"></div>
+        </div>
+    </div>
+    
+    <!-- Indoor Tab - Multi-Level -->
+    <div class="tab-pane" id="indoor-tab">
+        <!-- Floor Selector -->
+        <div class="floor-selector">
+            <div class="floor-buttons" id="floor-buttons">
+                <button class="floor-btn" data-floor="ground">G - Ground Floor</button>
+                <button class="floor-btn" data-floor="floor1">1st Floor - ER</button>
+                <button class="floor-btn active" data-floor="floor2">2nd Floor - Surgery</button>
+                <button class="floor-btn" data-floor="floor3">3rd Floor - ICU</button>
+                <button class="floor-btn" data-floor="floor4">4th Floor - Wards</button>
+            </div>
+            <div class="floor-info">
+                <span id="floor-device-count">0</span> devices on this floor
+            </div>
+        </div>
+        
+        <!-- Stats per floor -->
+        <div class="stats-grid" id="floor-stats">
+            <div class="stat-card"><div class="stat-value" id="floor2-count">0</div><div>Devices on Floor 2</div></div>
+            <div class="stat-card"><div class="stat-value" id="alert-floor-count">0</div><div>Alerts on this floor</div></div>
+            <div class="stat-card"><div class="stat-value" id="avg-distance-floor">0m</div><div>Avg Distance</div></div>
+        </div>
+        
+        <!-- Radar View for current floor -->
+        <div class="radar-container">
+            <div class="radar-header">
+                <span><i class="fas fa-radar"></i> Floor View: <strong id="current-floor-name">2nd Floor - Surgery</strong></span>
+                <button class="btn btn-primary" id="refresh-indoor">🔄 Refresh</button>
+            </div>
+            <div class="radar-grid" id="radar-grid"></div>
+        </div>
+        
+        <!-- Devices Table -->
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Device ID</th>
+                        <th>Type</th>
+                        <th>Floor</th>
+                        <th>Room</th>
+                        <th>Distance</th>
+                        <th>Status</th>
+                        <th>Last Seen</th>
+                    </tr>
+                </thead>
+                <tbody id="indoor-table"></tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Maintenance Tab -->
+    <div class="tab-pane" id="maintenance-tab">
+        <div class="radar-container" style="padding: 1.5rem;">
+            <h3>➕ Add Maintenance Log</h3>
+            <form id="maintenance-form">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                    <input type="text" id="device-id" placeholder="Device ID" style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <select id="type" style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                        <option value="upcoming">Upcoming</option>
+                        <option value="ongoing">Ongoing</option>
+                        <option value="complete">Complete</option>
+                    </select>
+                    <input type="date" id="date" style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <input type="text" id="technician" placeholder="Technician" style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                </div>
+                <textarea id="desc" rows="3" placeholder="Description" style="width: 100%; margin-top: 1rem; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;"></textarea>
+                <button type="submit" class="btn btn-primary" style="margin-top: 1rem;">💾 Save Log</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// ========== FIREBASE CONFIGURATION ==========
+const firebaseConfig = {
+    apiKey: "AIzaSyCQYWu7a0DRJDtBdVdgQ48Xoko0lYCrmWQ",
+    authDomain: "tracking-system-593b9.firebaseapp.com",
+    databaseURL: "https://tracking-system-593b9-default-rtdb.firebaseio.com",
+    projectId: "tracking-system-593b9",
+    storageBucket: "tracking-system-593b9.firebasestorage.app",
+    messagingSenderId: "765498057237",
+    appId: "1:765498057237:web:3085acf73fdae488a4641c"
+};
+
+firebase.initializeApp(firebaseConfig);
+const database = firebase.database();
+
+// ========== HOSPITAL FLOOR CONFIGURATION ==========
+const floors = {
+    ground: {
+        name: "Ground Floor - Lobby",
+        level: 0,
+        rooms: [
+            { name: "Main Entrance", x: 50, y: 85 },
+            { name: "Pharmacy", x: 20, y: 70 },
+            { name: "Cafeteria", x: 80, y: 75 },
+            { name: "Information Desk", x: 50, y: 50 }
+        ]
+    },
+    floor1: {
+        name: "1st Floor - Emergency Room",
+        level: 1,
+        rooms: [
+            { name: "ER Triage", x: 30, y: 30 },
+            { name: "Trauma Room", x: 50, y: 25 },
+            { name: "ER Bay 1", x: 70, y: 35 },
+            { name: "ER Bay 2", x: 75, y: 50 },
+            { name: "X-Ray", x: 25, y: 60 }
+        ]
+    },
+    floor2: {
+        name: "2nd Floor - Surgery",
+        level: 2,
+        rooms: [
+            { name: "OR 1", x: 40, y: 30 },
+            { name: "OR 2", x: 60, y: 30 },
+            { name: "OR 3", x: 50, y: 45 },
+            { name: "Recovery Room", x: 30, y: 70 },
+            { name: "Surgery Prep", x: 70, y: 70 }
+        ]
+    },
+    floor3: {
+        name: "3rd Floor - ICU",
+        level: 3,
+        rooms: [
+            { name: "ICU Room 301", x: 30, y: 30 },
+            { name: "ICU Room 302", x: 55, y: 30 },
+            { name: "ICU Room 303", x: 75, y: 40 },
+            { name: "Nurse Station", x: 50, y: 60 },
+            { name: "Family Waiting", x: 25, y: 75 }
+        ]
+    },
+    floor4: {
+        name: "4th Floor - General Wards",
+        level: 4,
+        rooms: [
+            { name: "Ward A", x: 25, y: 30 },
+            { name: "Ward B", x: 55, y: 30 },
+            { name: "Ward C", x: 75, y: 45 },
+            { name: "Nurse Station", x: 50, y: 60 },
+            { name: "Medication Room", x: 30, y: 75 }
+        ]
+    }
+};
+
+// ========== INDOOR DEVICES WITH FLOOR ASSIGNMENT ==========
+let indoorDevices = {
+    // Floor 2 (Surgery) devices
+    "BLE_PUMP_01": {
+        id: "BLE_PUMP_01",
+        name: "Infusion Pump",
+        type: "infusion_pump",
+        floor: "floor2",
+        room: "OR 1",
+        distance: 2.5,
+        angle: 45,
+        status: "normal",
+        rssi: -55,
+        lastSeen: Date.now()
+    },
+    "BLE_MONITOR_02": {
+        id: "BLE_MONITOR_02",
+        name: "Patient Monitor",
+        type: "monitor",
+        floor: "floor2",
+        room: "OR 2",
+        distance: 5.8,
+        angle: 120,
+        status: "normal",
+        rssi: -68,
+        lastSeen: Date.now()
+    },
+    "BLE_VENTILATOR_03": {
+        id: "BLE_VENTILATOR_03",
+        name: "Ventilator",
+        type: "ventilator",
+        floor: "floor2",
+        room: "OR 3",
+        distance: 3.2,
+        angle: 200,
+        status: "alert",
+        rssi: -72,
+        lastSeen: Date.now()
+    },
+    // Floor 3 (ICU) devices
+    "BLE_ICU_MONITOR_04": {
+        id: "BLE_ICU_MONITOR_04",
+        name: "ICU Monitor",
+        type: "monitor",
+        floor: "floor3",
+        room: "ICU Room 301",
+        distance: 1.8,
+        angle: 30,
+        status: "normal",
+        rssi: -48,
+        lastSeen: Date.now()
+    },
+    "BLE_ICU_PUMP_05": {
+        id: "BLE_ICU_PUMP_05",
+        name: "ICU Pump",
+        type: "infusion_pump",
+        floor: "floor3",
+        room: "ICU Room 302",
+        distance: 6.5,
+        angle: 150,
+        status: "warning",
+        rssi: -78,
+        lastSeen: Date.now()
+    },
+    // Floor 1 (ER) devices
+    "BLE_ER_TAG_06": {
+        id: "BLE_ER_TAG_06",
+        name: "ER Patient Tag",
+        type: "patient_tag",
+        floor: "floor1",
+        room: "ER Bay 1",
+        distance: 4.2,
+        angle: 90,
+        status: "normal",
+        rssi: -62,
+        lastSeen: Date.now()
+    },
+    // Ground floor devices
+    "BLE_PHARMACY_07": {
+        id: "BLE_PHARMACY_07",
+        name: "Pharmacy Cart",
+        type: "cart",
+        floor: "ground",
+        room: "Pharmacy",
+        distance: 7.8,
+        angle: 280,
+        status: "normal",
+        rssi: -82,
+        lastSeen: Date.now()
+    }
+};
+
+// ========== OUTDOOR GPS DEVICES ==========
+let outdoorDevices = {
+    "GPS_AMBULANCE_01": {
+        id: "GPS_AMBULANCE_01",
+        name: "Ambulance",
+        lat: 6.459631,
+        lng: 100.359825,
+        status: "normal",
+        battery: 85,
+        speed: 0,
+        lastSeen: Date.now()
+    },
+    "GPS_WHEELCHAIR_02": {
+        id: "GPS_WHEELCHAIR_02",
+        name: "Wheelchair",
+        lat: 6.460500,
+        lng: 100.360500,
+        status: "normal",
+        battery: 45,
+        speed: 0,
+        lastSeen: Date.now()
+    }
+};
+
+// ========== CURRENT FLOOR ==========
+let currentFloor = "floor2";
+
+// ========== OUTDOOR MAP (Leaflet) ==========
+let outdoorMap;
+let markers = {};
+
+function initOutdoorMap() {
+    outdoorMap = L.map('outdoor-map').setView([6.459631, 100.359825], 18);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(outdoorMap);
+    
+    // Add hospital building marker
+    L.marker([6.459631, 100.359825]).addTo(outdoorMap)
+        .bindPopup('🏥 Hospital Main Building');
+    
+    // Add geofence circle
+    L.circle([6.459631, 100.359825], {
+        color: '#ff7800',
+        fillColor: '#ff7800',
+        fillOpacity: 0.1,
+        radius: 500
+    }).addTo(outdoorMap).bindPopup('Hospital Geofence');
+}
+
+function updateOutdoorMarker(deviceId, lat, lng, status) {
+    if (!outdoorMap) return;
+    
+    if (markers[deviceId]) {
+        markers[deviceId].setLatLng([lat, lng]);
+    } else {
+        const color = status === 'alert' ? '#ef4444' : '#10b981';
+        const icon = L.divIcon({
+            html: `<div style="background: ${color}; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white;"></div>`,
+            iconSize: [12, 12]
+        });
+        markers[deviceId] = L.marker([lat, lng], { icon: icon }).addTo(outdoorMap);
+        markers[deviceId].bindPopup(`${deviceId}<br>Status: ${status}`);
+    }
+}
+
+// ========== INDOOR RADAR WITH ROOM LABELS ==========
+function initIndoorRadar() {
+    const radarGrid = document.getElementById('radar-grid');
+    radarGrid.innerHTML = '';
+    
+    const floor = floors[currentFloor];
+    document.getElementById('current-floor-name').textContent = floor.name;
+    
+    // Add room labels
+    floor.rooms.forEach(room => {
+        const roomLabel = document.createElement('div');
+        roomLabel.className = 'room-label';
+        roomLabel.style.left = `${room.x}%`;
+        roomLabel.style.top = `${room.y}%`;
+        roomLabel.textContent = room.name;
+        radarGrid.appendChild(roomLabel);
+    });
+    
+    // Add center anchor
+    const center = document.createElement('div');
+    center.style.cssText = `
+        position: absolute; top: 50%; left: 50%; width: 20px; height: 20px;
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        border-radius: 50%; transform: translate(-50%, -50%);
+        border: 2px solid white; box-shadow: 0 0 20px rgba(102,126,234,0.5);
+        z-index: 10;
+    `;
+    radarGrid.appendChild(center);
+    
+    // Add distance rings
+    [2, 4, 6, 8, 10].forEach(d => {
+        const ring = document.createElement('div');
+        const size = (d / 10) * 80;
+        ring.style.cssText = `
+            position: absolute; top: 50%; left: 50%; width: ${size}%; height: ${size}%;
+            border: 1px dashed rgba(102,126,234,0.3);
+            border-radius: 50%; transform: translate(-50%, -50%);
+        `;
+        radarGrid.appendChild(ring);
+        
+        const label = document.createElement('div');
+        label.textContent = `${d}m`;
+        label.style.cssText = `
+            position: absolute; top: calc(50% - ${size/2}% - 20px); left: 50%;
+            transform: translateX(-50%); font-size: 0.7rem;
+            color: #64748b; background: rgba(255,255,255,0.8);
+            padding: 2px 6px; border-radius: 10px;
+        `;
+        radarGrid.appendChild(label);
+    });
+    
+    // Add radar sweep
+    const sweep = document.createElement('div');
+    sweep.style.cssText = `
+        position: absolute; top: 50%; left: 50%; width: 100%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(102,126,234,0.1));
+        transform-origin: top left; border-radius: 50%;
+        clip-path: polygon(50% 50%, 100% 0, 100% 100%, 0 100%, 0 0);
+        animation: radarSweep 4s infinite linear;
+    `;
+    radarGrid.appendChild(sweep);
+    
+    if (!document.querySelector('#radar-style')) {
+        const style = document.createElement('style');
+        style.id = 'radar-style';
+        style.textContent = `@keyframes radarSweep { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`;
+        document.head.appendChild(style);
+    }
+}
+
+function updateIndoorRadar() {
+    const radarGrid = document.getElementById('radar-grid');
+    document.querySelectorAll('.device-tag').forEach(tag => tag.remove());
+    
+    let devicesOnFloor = 0;
+    let alertsOnFloor = 0;
+    let totalDistance = 0;
+    
+    Object.values(indoorDevices).forEach(device => {
+        if (device.floor === currentFloor) {
+            devicesOnFloor++;
+            if (device.status === 'alert') alertsOnFloor++;
+            totalDistance += device.distance;
+            
+            // Find room position
+            const floor = floors[currentFloor];
+            const room = floor.rooms.find(r => r.name === device.room);
+            
+            // Calculate position (room center + offset based on distance and angle)
+            let x = 50, y = 50;
+            if (room) {
+                const angleRad = device.angle * Math.PI / 180;
+                const maxDistance = 10;
+                const distanceScale = Math.min(device.distance / maxDistance, 0.8);
+                const offsetX = distanceScale * 20 * Math.cos(angleRad);
+                const offsetY = distanceScale * 20 * Math.sin(angleRad);
+                x = room.x + offsetX;
+                y = room.y + offsetY;
+            } else {
+                const angleRad = device.angle * Math.PI / 180;
+                const distanceScale = Math.min(device.distance / 10, 0.9);
+                x = 50 + distanceScale * 40 * Math.cos(angleRad);
+                y = 50 + distanceScale * 40 * Math.sin(angleRad);
+            }
+            
+            // Keep within bounds
+            x = Math.min(95, Math.max(5, x));
+            y = Math.min(95, Math.max(5, y));
+            
+            // Create device tag
+            const tag = document.createElement('div');
+            tag.className = 'device-tag';
+            const statusColor = device.status === 'alert' ? '#ef4444' : (device.status === 'warning' ? '#f59e0b' : '#10b981');
+            tag.style.cssText = `
+                position: absolute; left: ${x}%; top: ${y}%; width: 35px; height: 35px;
+                background: ${statusColor}; border-radius: 50%; transform: translate(-50%, -50%);
+                display: flex; align-items: center; justify-content: center; color: white;
+                font-size: 0.7rem; font-weight: bold; cursor: pointer; z-index: 20;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.2); transition: all 0.3s;
+            `;
+            tag.textContent = device.name.substring(0, 4);
+            tag.title = `${device.name}\nRoom: ${device.room}\nDistance: ${device.distance}m\nStatus: ${device.status}`;
+            radarGrid.appendChild(tag);
+        }
+    });
+    
+    // Update stats
+    document.getElementById('floor-device-count').textContent = devicesOnFloor;
+    document.getElementById('floor2-count').textContent = devicesOnFloor;
+    document.getElementById('alert-floor-count').textContent = alertsOnFloor;
+    document.getElementById('avg-distance-floor').textContent = devicesOnFloor > 0 ? (totalDistance / devicesOnFloor).toFixed(1) + 'm' : '0m';
+}
+
+// ========== UPDATE TABLE ==========
+function updateIndoorTable() {
+    const tbody = document.getElementById('indoor-table');
+    tbody.innerHTML = '';
+    
+    Object.values(indoorDevices).forEach(device => {
+        const statusClass = device.status === 'alert' ? 'badge-danger' : (device.status === 'warning' ? 'badge-warning' : 'badge-success');
+        const statusText = device.status === 'alert' ? '⚠️ ALERT' : (device.status === 'warning' ? '⚠️ Warning' : '✅ Normal');
+        
+        tbody.innerHTML += `
+            <tr>
+                <td><strong>${device.id}</strong></td>
+                <td>${device.name}</td>
+                <td>${floors[device.floor]?.name || device.floor}</td>
+                <td>${device.room}</td>
+                <td>${device.distance.toFixed(1)}m</td>
+                <td><span class="badge ${statusClass}">${statusText}</span></td>
+                <td>${new Date(device.lastSeen).toLocaleTimeString()}</td>
+            </tr>
+        `;
+    });
+}
+
+function updateOutdoorTable() {
+    const tbody = document.getElementById('outdoor-table');
+    if (!tbody) return;
+    
+    tbody.innerHTML = '';
+    let count = 0;
+    let alerts = 0;
+    
+    Object.values(outdoorDevices).forEach(device => {
+        count++;
+        if (device.status === 'alert') alerts++;
+        
+        tbody.innerHTML += `
+            <tr>
+                <td><strong>${device.id}</strong></td>
+                <td>${device.name}</td>
+                <td>${device.lat.toFixed(6)}, ${device.lng.toFixed(6)}</td>
+                <td><span class="badge ${device.status === 'alert' ? 'badge-danger' : 'badge-success'}">${device.status === 'alert' ? '⚠️ Alert' : '✅ Normal'}</span></td>
+                <td>${device.battery}%</td>
+                <td>${device.speed.toFixed(1)} km/h</td>
+                <td>${new Date(device.lastSeen).toLocaleTimeString()}</td>
+            </tr>
+        `;
+    });
+    
+    document.getElementById('outdoor-count').textContent = count;
+    document.getElementById('alert-count').textContent = alerts;
+    document.getElementById('active-devices').textContent = count + Object.keys(indoorDevices).length;
+}
+
+// ========== SEND TO FIREBASE ==========
+function sendToFirebase() {
+    // Send outdoor devices
+    Object.values(outdoorDevices).forEach(device => {
+        database.ref(`/outdoor/devices/${device.id}`).set({
+            id: device.id,
+            name: device.name,
+            lat: device.lat,
+            lng: device.lng,
+            status: device.status,
+            battery: device.battery,
+            speed: device.speed,
+            timestamp: Date.now()
+        });
+    });
+    
+    // Send indoor devices
+    Object.values(indoorDevices).forEach(device => {
+        database.ref(`/indoor/tags/${device.id}`).set({
+            deviceID: device.id,
+            name: device.name,
+            floor: device.floor,
+            room: device.room,
+            distance: device.distance,
+            angle: device.angle * Math.PI / 180,
+            status: device.status,
+            rssi: device.rssi,
+            timestamp: Date.now()
+        });
+    });
+    
+    console.log('Data sent to Firebase');
+}
+
+// ========== SIMULATE MOVEMENT ==========
+let simulationInterval;
+
+function startSimulation() {
+    if (simulationInterval) clearInterval(simulationInterval);
+    
+    simulationInterval = setInterval(() => {
+        // Update outdoor GPS devices (moving)
+        Object.values(outdoorDevices).forEach(device => {
+            const center = { lat: 6.459631, lng: 100.359825 };
+            const radius = 0.0005;
+            const time = Date.now() / 5000;
+            device.lat = center.lat + radius * Math.cos(time);
+            device.lng = center.lng + radius * Math.sin(time);
+            device.speed = 5 + Math.random() * 10;
+            device.lastSeen = Date.now();
+            
+            if (Math.random() < 0.02) {
+                device.status = device.status === 'alert' ? 'normal' : 'alert';
+            }
+            
+            updateOutdoorMarker(device.id, device.lat, device.lng, device.status);
+        });
+        
+        // Update indoor BLE devices
+        Object.values(indoorDevices).forEach(device => {
+            device.distance += (Math.random() - 0.5) * 0.3;
+            device.distance = Math.min(12, Math.max(0.5, device.distance));
+            device.angle += (Math.random() - 0.5) * 15;
+            device.angle = (device.angle + 360) % 360;
+            device.rssi = -30 - (device.distance * 5);
+            device.lastSeen = Date.now();
+            
+            if (device.distance > 8) {
+                device.status = 'alert';
+            } else if (device.distance > 5) {
+                device.status = 'warning';
+            } else {
+                device.status = 'normal';
+            }
+        });
+        
+        // Update UI
+        updateOutdoorTable();
+        updateIndoorTable();
+        updateIndoorRadar();
+        sendToFirebase();
+        
+    }, 3000);
+}
+
+// ========== FLOOR SWITCHING ==========
+function switchFloor(floorId) {
+    currentFloor = floorId;
+    
+    // Update button active state
+    document.querySelectorAll('.floor-btn').forEach(btn => {
+        if (btn.dataset.floor === floorId) {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
+    
+    // Re-initialize radar for new floor
+    initIndoorRadar();
+    updateIndoorRadar();
+}
+
+// ========== EVENT LISTENERS ==========
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`${btn.dataset.tab}-tab`).classList.add('active');
+        
+        if (btn.dataset.tab === 'indoor') {
+            initIndoorRadar();
+            updateIndoorRadar();
+        }
+        if (btn.dataset.tab === 'outdoor' && outdoorMap) {
+            setTimeout(() => outdoorMap.invalidateSize(), 100);
+        }
+    });
+});
+
+document.querySelectorAll('.floor-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchFloor(btn.dataset.floor));
+});
+
+document.getElementById('refresh-outdoor')?.addEventListener('click', () => {
+    updateOutdoorTable();
+    Object.values(outdoorDevices).forEach(d => {
+        updateOutdoorMarker(d.id, d.lat, d.lng, d.status);
+    });
+});
+
+document.getElementById('refresh-indoor')?.addEventListener('click', () => {
+    updateIndoorTable();
+    updateIndoorRadar();
+});
+
+// Maintenance form
+document.getElementById('maintenance-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    database.ref('/maintenance/logs').push({
+        deviceId: document.getElementById('device-id').value,
+        type: document.getElementById('type').value,
+        date: document.getElementById('date').value,
+        technician: document.getElementById('technician').value,
+        description: document.getElementById('desc').value,
+        timestamp: Date.now()
+    }).then(() => {
+        alert('Maintenance log added!');
+        e.target.reset();
+    });
+});
+
+// ========== INITIALIZATION ==========
+initOutdoorMap();
+initIndoorRadar();
+updateOutdoorTable();
+updateIndoorTable();
+updateIndoorRadar();
+startSimulation();
+
+console.log('✅ Multi-level tracking system initialized!');
+</script>
+</body>
+</html>
